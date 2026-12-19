@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Commerce Storefront</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7fe; }
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: flex !important; }
+    body.is-admin .admin-only-block { display: block !important; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <div class="min-h-screen flex">
+    <!-- Left Sidebar -->
+    <aside class="w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between p-4 hidden md:flex shrink-0">
+      <div>
+        <!-- Brand -->
+        <div class="flex items-center gap-3 px-3 py-2 mb-6">
+          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="font-bold text-slate-900 text-base">E-Commerce</div>
+            <div class="font-semibold text-blue-600 text-sm">Storefront</div>
+          </div>
+        </div>
+
+        <!-- Nav Links -->
+        <nav class="space-y-1" id="sidebar-nav">
+          <button onclick="switchView('home')" data-view="home" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-blue-50 text-blue-600 transition">
+            <i data-lucide="home" class="w-4 h-4"></i> Home
+          </button>
+          <button onclick="switchView('products')" data-view="products" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i> Products
+          </button>
+          <button onclick="switchView('orders')" data-view="orders" class="nav-btn customer-or-admin hidden w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+            <i data-lucide="package" class="w-4 h-4"></i> Orders & Track
+          </button>
+          <button onclick="switchView('admin')" data-view="admin" class="nav-btn admin-only w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition">
+            <i data-lucide="shield-check" class="w-4 h-4"></i> Admin Inventory
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Help Card -->
+      <div class="bg-blue-50/80 rounded-2xl p-4 text-center border border-blue-100">
+        <div class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center mx-auto mb-2 shadow">
+          <i data-lucide="headphones" class="w-5 h-5"></i>
+        </div>
+        <div class="font-bold text-slate-800 text-sm">Need Help?</div>
+        <p class="text-xs text-slate-500 mt-0.5 mb-3">Our support team is here for you!</p>
+        <button onclick="openContactModal()" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+          Contact Us
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="bg-white border-b border-slate-200/80 px-6 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <div class="relative flex-1 max-w-xl">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+          <input id="search-input" oninput="renderProducts()" type="text" placeholder="Search for products..." class="w-full pl-11 pr-4 py-2.5 rounded-full bg-slate-100/90 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button onclick="openContactModal()" class="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="help-circle" class="w-4 h-4"></i> Help & Contact
+          </button>
+          <span id="role-badge" class="hidden px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700"></span>
+          <button onclick="switchView('orders')" id="bell-btn" class="hidden relative p-2.5 rounded-full hover:bg-slate-100 text-slate-600 transition" title="Track Orders">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="order-badge-count" class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <button id="auth-btn" onclick="openAuthModal('login')" class="flex items-center gap-2 px-4 py-2 rounded-full border border-blue-600 text-blue-600 hover:bg-blue-50 text-sm font-semibold transition">
+            <i data-lucide="user" class="w-4 h-4"></i> <span id="auth-btn-text">Login</span>
+          </button>
+          <button id="logout-btn" onclick="logout()" class="hidden px-3 py-2 rounded-full bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-600 text-xs font-semibold transition">
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Content -->
+      <main class="p-6 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- HOME VIEW -->
+        <div id="view-home" class="space-y-6">
+          <!-- Top Row: Hero Banner + Quick Actions -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-8 rounded-3xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-500 text-white p-8 relative overflow-hidden flex flex-col justify-between min-h-[230px] shadow-sm">
+              <div class="relative z-10 max-w-md">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-4">
+                  <span class="text-amber-300">★</span> Welcome to E-Commerce
+                </span>
+                <h1 class="text-3xl md:text-4xl font-extrabold leading-tight tracking-tight">
+                  Shop Smart<br/>Live Better
+                </h1>
+                <p class="text-blue-100 text-sm mt-2 mb-5">Discover amazing products at unbeatable prices!</p>
+                <button onclick="switchView('products')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow transition">
+                  <i data-lucide="shopping-cart" class="w-4 h-4"></i> Start Shopping →
+                </button>
+              </div>
+              <div class="hidden sm:flex items-center justify-center absolute right-8 top-1/2 -translate-y-1/2 w-40 h-40 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
+                <div class="text-center">
+                  <div class="text-xs uppercase tracking-wider text-blue-100">Flash Deal</div>
+                  <div class="text-3xl font-black text-amber-300">UP TO<br/>50% OFF</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Actions Card -->
+            <div class="lg:col-span-4 bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+                  <span class="text-amber-500">⚡</span> Quick Actions
+                </h2>
+                <span id="quick-role-hint" class="text-[11px] font-medium text-slate-400">Customer Mode</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <button id="qa-register" onclick="openAuthModal('register')" class="p-3.5 rounded-2xl bg-indigo-50/80 hover:bg-indigo-100/80 text-center transition flex flex-col items-center justify-center">
+                  <div class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center mb-1.5">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                  </div>
+                  <div class="text-xs font-bold text-slate-800">Register</div>
+                  <div class="text-[11px] text-slate-500">New User</div>
+                </button>
+
+                <!-- ADMIN ONLY: Add New Product -->
+                <button onclick="openAddProductModal()" class="admin-only p-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-center transition flex-col items-center justify-center border border-emerald-200">
+                  <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center mb-1.5">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                  </div>
+                  <div class="text-xs font-bold text-emerald-900">Add New</div>
+                  <div class="text-[11px] text-emerald-700">Product</div>
+                </button>
+
+                <!-- Customer & Admin: Track Orders -->
+                <button onclick="switchView('orders')" class="p-3.5 rounded-2xl bg-amber-50/90 hover:bg-amber-100 text-center transition flex flex-col items-center justify-center">
+                  <div class="w-9 h-9 rounded-full bg-amber-500 text-white flex items-center justify-center mb-1.5">
+                    <i data-lucide="truck" class="w-4 h-4"></i>
+                  </div>
+                  <div class="text-xs font-bold text-slate-800">Track</div>
+                  <div class="text-[11px] text-slate-500">Orders</div>
+                </button>
+
+                <!-- ADMIN ONLY: View Inventory -->
+                <button onclick="switchView('admin')" class="admin-only p-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-center transition flex-col items-center justify-center border border-sky-200">
+                  <div class="w-9 h-9 rounded-full bg-sky-600 text-white flex items-center justify-center mb-1.5">
+                    <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
+                  </div>
+                  <div class="text-xs font-bold text-sky-900">View</div>
+                  <div class="text-[11px] text-sky-700">Inventory</div>
+                </button>
+
+                <!-- Browse All Items -->
+                <button onclick="switchView('products')" class="p-3.5 rounded-2xl bg-blue-50/80 hover:bg-blue-100 text-center transition flex flex-col items-center justify-center">
+                  <div class="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center mb-1.5">
+                    <i data-lucide="grid" class="w-4 h-4"></i>
+                  </div>
+                  <div class="text-xs font-bold text-slate-800">Browse</div>
+                  <div class="text-[11px] text-slate-500">All Items</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle Row: Account Overview + Trending Products + Your Cart Summary -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-3 bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm">
+              <h2 class="font-bold text-slate-800 text-base mb-4">Account Overview</h2>
+              <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+                <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
+                  <i data-lucide="user" class="w-6 h-6"></i>
+                </div>
+                <div class="min-w-0">
+                  <div id="profile-name" class="font-bold text-slate-900 text-sm truncate">Guest Shopper</div>
+                  <div id="profile-email" class="text-xs text-slate-500 truncate">Sign in to order & track</div>
+                </div>
+              </div>
+
+              <div class="mt-4 space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2.5 text-sm text-slate-600">
+                    <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                      <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                    </span>
+                    Total Orders
+                  </div>
+                  <span id="stat-orders" class="font-bold text-slate-900">0</span>
+                </div>
+
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2.5 text-sm text-slate-600">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <i data-lucide="box" class="w-4 h-4"></i>
+                    </span>
+                    Store Items
+                  </div>
+                  <span id="stat-products" class="font-bold text-slate-900">0</span>
+                </div>
+
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2.5 text-sm text-slate-600">
+                    <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
+                      <i data-lucide="shield" class="w-4 h-4"></i>
+                    </span>
+                    Access Level
+                  </div>
+                  <span id="stat-role" class="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Guest</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Trending Products Grid -->
+            <div class="lg:col-span-6 bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-800 text-base flex items-center gap-1.5">
+                  <span class="text-orange-500">🔥</span> Trending Products
+                </h2>
+                <button onclick="switchView('products')" class="text-xs font-semibold text-blue-600 hover:underline">View All →</button>
+              </div>
+              <div id="trending-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+
+            <!-- Your Cart Summary -->
+            <div class="lg:col-span-3 bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                  <i data-lucide="shopping-cart" class="w-4 h-4 text-blue-600"></i> Your Cart
+                </h2>
+                <span id="cart-count-pill" class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">0</span>
+              </div>
+
+              <div id="cart-items-list" class="space-y-3 max-h-64 overflow-y-auto pr-1">
+                <p class="text-xs text-slate-400 text-center py-6">Your cart is empty. Add items to begin!</p>
+              </div>
+
+              <div class="border-t border-slate-100 mt-4 pt-4">
+                <div class="flex items-center justify-between text-sm mb-3">
+                  <span class="text-slate-500 font-medium">Subtotal</span>
+                  <span id="cart-subtotal" class="font-extrabold text-slate-900 text-base">$0.00</span>
+                </div>
+                <button onclick="checkout()" class="w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+                  Place Order →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Trust Strip -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="truck" class="w-5 h-5"></i></div>
+              <div><div class="text-xs font-bold text-slate-800">Free Shipping</div><div class="text-[11px] text-slate-500">On orders over $50</div></div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+              <div><div class="text-xs font-bold text-slate-800">Secure Payment</div><div class="text-[11px] text-slate-500">JWT & atomic checkout</div></div>
+            </div>
+            <button onclick="openContactModal()" class="flex items-center gap-3 text-left hover:bg-slate-50 rounded-xl p-1 -m-1 transition">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="headphones" class="w-5 h-5"></i></div>
+              <div><div class="text-xs font-bold text-slate-800">24/7 Support</div><div class="text-[11px] text-blue-600 font-medium">Click for FAQ & Help</div></div>
+            </button>
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="rotate-ccw" class="w-5 h-5"></i></div>
+              <div><div class="text-xs font-bold text-slate-800">Easy Returns</div><div class="text-[11px] text-slate-500">Hassle-free returns</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ALL PRODUCTS VIEW -->
+        <div id="view-products" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-bold text-slate-900">All Store Products</h2>
+            <button onclick="openAddProductModal()" class="admin-only items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add Product
+            </button>
+          </div>
+          <div id="all-products-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+        </div>
+
+        <!-- CUSTOMER ORDERS & TRACKING VIEW -->
+        <div id="view-orders" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">My Orders & Live Tracking</h2>
+              <p class="text-xs text-slate-500">View purchased items and track delivery progress</p>
+            </div>
+            <button onclick="loadOrders()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold hover:bg-slate-50">Refresh Orders</button>
+          </div>
+          <div id="orders-list" class="space-y-4"></div>
+        </div>
+
+        <!-- ADMIN INVENTORY VIEW -->
+        <div id="view-admin" class="hidden space-y-4">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-bold text-emerald-950">Admin Product & Stock Control</h2>
+              <p class="text-xs text-emerald-700">Only users with role = admin can view or modify catalog items.</p>
+            </div>
+            <button onclick="openAddProductModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">+ Add New Product</button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                <tr>
+                  <th class="px-5 py-3">ID</th>
+                  <th class="px-5 py-3">Product</th>
+                  <th class="px-5 py-3">Price</th>
+                  <th class="px-5 py-3">Stock</th>
+                  <th class="px-5 py-3 text-right">Admin Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div id="auth-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="auth-modal-title" class="text-lg font-bold text-slate-900">Sign In to Account</h3>
+        <button onclick="closeAuthModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex gap-2 bg-slate-100 p-1 rounded-xl mb-4">
+        <button id="tab-login" type="button" onclick="setAuthTab('login')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-blue-600">Login</button>
+        <button id="tab-register" type="button" onclick="setAuthTab('register')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-600">Register Customer</button>
+      </div>
+      <form onsubmit="submitAuth(event)" class="space-y-3">
+        <div id="name-field" class="hidden">
+          <label class="text-xs font-semibold text-slate-600">Full Name</label>
+          <input id="auth-name" type="text" placeholder="Sumit Singh" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Email</label>
+          <input id="auth-email" type="email" required placeholder="sumit@example.com" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Password</label>
+          <input id="auth-password" type="password" required placeholder="••••••••" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm mt-2">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN ADD PRODUCT MODAL -->
+  <div id="product-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Add New Product (Admin)</h3>
+        <button onclick="closeProductModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="createProduct(event)" class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Product Name</label>
+          <input id="prod-name" type="text" required placeholder="Wireless Headphones" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Description</label>
+          <input id="prod-desc" type="text" placeholder="Noise-cancelling Bluetooth audio" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Price ($)</label>
+            <input id="prod-price" type="number" step="0.01" required placeholder="75.00" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Initial Stock</label>
+            <input id="prod-stock" type="number" required placeholder="25" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm mt-2">Save Product to Store</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CUSTOMER HELP & CONTACT US MODAL -->
+  <div id="contact-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i data-lucide="headphones" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Help Center & Contact Us</h3>
+            <p class="text-xs text-slate-500">Quick answers or send a message to our team</p>
+          </div>
+        </div>
+        <button onclick="closeContactModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Instant Self-Help / FAQ Section -->
+      <div class="space-y-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Common Questions (Instant Answers)</div>
+
+        <details class="group rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs">
+          <summary class="font-semibold text-slate-800 cursor-pointer flex items-center justify-between">
+            How do I track my order status?
+            <span class="text-blue-600 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <p class="mt-2 text-slate-600 leading-relaxed">
+            Click <strong>Orders & Track</strong> in the left sidebar or the <strong>Track Orders</strong> quick card on Home to see live packing and delivery stages for every order.
+          </p>
+        </details>
+
+        <details class="group rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs">
+          <summary class="font-semibold text-slate-800 cursor-pointer flex items-center justify-between">
+            What is the shipping & return policy?
+            <span class="text-blue-600 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <p class="mt-2 text-slate-600 leading-relaxed">
+            Orders over <strong>$50</strong> qualify for free shipping. Unused items can be returned within <strong>14 days</strong> of delivery using your Order ID.
+          </p>
+        </details>
+
+        <details class="group rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs">
+          <summary class="font-semibold text-slate-800 cursor-pointer flex items-center justify-between">
+            Why can't I place an order or view past orders?
+            <span class="text-blue-600 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <p class="mt-2 text-slate-600 leading-relaxed">
+            Make sure you are signed in via the top-right <strong>Login</strong> button. Guest carts are saved locally, and signing in links your checkout directly to your account.
+          </p>
+        </details>
+      </div>
+
+      <!-- Direct Support Message Form -->
+      <form onsubmit="submitContactForm(event)" class="space-y-3 pt-2 border-t border-slate-100">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Still Need Help? Ask Us Directly</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Your Name</label>
+            <input id="contact-name" type="text" required placeholder="Sumit Singh" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Email Address</label>
+            <input id="contact-email" type="email" required placeholder="sumit@example.com" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Topic / Issue Type</label>
+            <select id="contact-topic" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Order & Delivery">Order & Delivery</option>
+              <option value="Product Question">Product Question</option>
+              <option value="Payment & Refund">Payment & Refund</option>
+              <option value="Account Issue">Account Issue</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Order ID (Optional)</label>
+            <input id="contact-order-id" type="text" placeholder="e.g. #12" class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Describe Your Question or Confusion</label>
+          <textarea id="contact-message" rows="3" required placeholder="Tell us what you need help with..." class="w-full mt-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm transition">
+          Send Support Request
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('token') || '';
+    let user = JSON.parse(localStorage.getItem('user') || 'null');
+    let products = [];
+    let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    let authMode = 'login';
+    let apiPrefix = '/api/v1';
+
+    function parseJwt(t) {
+      try { return JSON.parse(atob(t.split('.')[1])); } catch { return null; }
+    }
+
+    async function parseResponse(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { error: text.trim() || `HTTP ${res.status} ${res.statusText}` };
+      }
+    }
+
+    async function apiFetch(path, options = {}) {
+      let res = await fetch(`${apiPrefix}${path}`, options);
+      if (res.status === 404 && apiPrefix === '/api/v1') {
+        const retry = await fetch(path, options);
+        if (retry.status !== 404) {
+          apiPrefix = '';
+          res = retry;
+        }
+      }
+      const data = await parseResponse(res);
+      return { res, data };
+    }
+
+    function applyRoleUI() {
+      const claims = token ? parseJwt(token) : null;
+      const role = user?.role || claims?.role || 'guest';
+      const isAdmin = role === 'admin';
+      const isLoggedIn = Boolean(token);
+
+      document.body.classList.toggle('is-admin', isAdmin);
+      document.getElementById('stat-role').textContent = role;
+      document.getElementById('quick-role-hint').textContent = isAdmin ? 'Admin Mode' : 'Customer Mode';
+
+      const roleBadge = document.getElementById('role-badge');
+      const authBtn = document.getElementById('auth-btn');
+      const logoutBtn = document.getElementById('logout-btn');
+      const bellBtn = document.getElementById('bell-btn');
+
+      if (isLoggedIn) {
+        roleBadge.classList.remove('hidden');
+        roleBadge.textContent = isAdmin ? 'Admin Access' : 'Customer';
+        roleBadge.className = isAdmin
+          ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800'
+          : 'px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700';
+        authBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        bellBtn.classList.remove('hidden');
+        document.getElementById('qa-register').classList.add('hidden');
+        document.querySelectorAll('.customer-or-admin').forEach(el => el.classList.remove('hidden'));
+        document.getElementById('profile-name').textContent = user?.name || user?.email || 'Member';
+        document.getElementById('profile-email').textContent = user?.email || '';
+      } else {
+        roleBadge.classList.add('hidden');
+        authBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        bellBtn.classList.add('hidden');
+        document.getElementById('qa-register').classList.remove('hidden');
+        document.querySelectorAll('.customer-or-admin').forEach(el => el.classList.add('hidden'));
+        document.getElementById('profile-name').textContent = 'Guest Shopper';
+        document.getElementById('profile-email').textContent = 'Sign in to order & track';
+      }
+      lucide.createIcons();
+    }
+
+    function switchView(view) {
+      const claims = token ? parseJwt(token) : null;
+      const role = user?.role || claims?.role || 'guest';
+      if (view === 'admin' && role !== 'admin') {
+        showToast('Access denied: Admin privileges required.', 'error');
+        return;
+      }
+      if (view === 'orders' && !token) {
+        openAuthModal('login');
+        return;
+      }
+      ['home', 'products', 'orders', 'admin'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.view === view;
+        btn.classList.toggle('bg-blue-50', active);
+        btn.classList.toggle('text-blue-600', active);
+        btn.classList.toggle('font-semibold', active);
+      });
+      if (view === 'orders') loadOrders();
+    }
+
+    async function loadProducts() {
+      try {
+        const { res, data } = await apiFetch('/products');
+        if (!res.ok) throw new Error(data.error || `Failed to load products (${res.status})`);
+        products = Array.isArray(data) ? data : (data.products || []);
+        document.getElementById('stat-products').textContent = products.length;
+        renderProducts();
+        renderAdminTable();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function productCardHTML(p) {
+      const stock = p.stock ?? p.quantity ?? 0;
+      const out = stock <= 0;
+      return `
+        <div class="rounded-2xl border border-slate-200/80 p-3.5 hover:shadow-md transition bg-white flex flex-col justify-between">
+          <div>
+            <div class="relative h-32 rounded-xl bg-slate-100 flex items-center justify-center mb-3 overflow-hidden">
+              <i data-lucide="package" class="w-10 h-10 text-blue-500/70"></i>
+              <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${out ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${out ? 'Sold Out' : `${stock} in stock`}
+              </span>
+            </div>
+            <h3 class="font-bold text-slate-900 text-sm truncate">${p.name}</h3>
+            <p class="text-xs text-slate-500 line-clamp-1 mt-0.5">${p.description || 'Verified store item'}</p>
+          </div>
+          <div class="mt-3 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-extrabold text-slate-900 text-base">$${Number(p.price).toFixed(2)}</span>
+              <span class="text-xs text-amber-500 font-semibold">★ 4.8</span>
+            </div>
+            <button ${out ? 'disabled' : ''} onclick="addToCart(${p.id})" class="w-full py-2 rounded-xl ${out ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white'} text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> ${out ? 'Out of Stock' : 'Add to Cart'}
+            </button>
+          </div>
+        </div>`;
+    }
+
+    function renderProducts() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const filtered = products.filter(p => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
+      document.getElementById('trending-grid').innerHTML = filtered.slice(0, 4).map(productCardHTML).join('') || '<p class="text-xs text-slate-400 col-span-2">No products found.</p>';
+      document.getElementById('all-products-grid').innerHTML = filtered.map(productCardHTML).join('') || '<p class="text-sm text-slate-400">No matching products.</p>';
+      lucide.createIcons();
+    }
+
+    function renderAdminTable() {
+      const tbody = document.getElementById('admin-table-body');
+      tbody.innerHTML = products.map(p => `
+        <tr>
+          <td class="px-5 py-3 font-mono text-xs text-slate-500">#${p.id}</td>
+          <td class="px-5 py-3 font-semibold text-slate-900">${p.name}</td>
+          <td class="px-5 py-3">$${Number(p.price).toFixed(2)}</td>
+          <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100">${p.stock ?? 0}</span></td>
+          <td class="px-5 py-3 text-right">
+            <button onclick="deleteProduct(${p.id})" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function addToCart(productId) {
+      const prod = products.find(p => p.id === productId);
+      if (!prod) return;
+      const existing = cart.find(i => i.product_id === productId);
+      if (existing) {
+        if (existing.quantity >= prod.stock) return showToast('Reached max available stock', 'error');
+        existing.quantity++;
+      } else {
+        cart.push({ product_id: prod.id, name: prod.name, price: prod.price, quantity: 1 });
+      }
+      saveCart();
+      showToast(`Added ${prod.name} to cart`, 'success');
+    }
+
+    function updateQty(productId, delta) {
+      const idx = cart.findIndex(i => i.product_id === productId);
+      if (idx === -1) return;
+      cart[idx].quantity += delta;
+      if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+      saveCart();
+    }
+
+    function saveCart() {
+      localStorage.setItem('cart', JSON.stringify(cart));
+      const list = document.getElementById('cart-items-list');
+      const totalItems = cart.reduce((s, i) => s + i.quantity, 0);
+      const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+      document.getElementById('cart-count-pill').textContent = totalItems;
+      document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
+
+      if (!cart.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Your cart is empty. Add items to begin!</p>';
+        return;
+      }
+      list.innerHTML = cart.map(item => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-100">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-800 truncate">${item.name}</div>
+            <div class="text-xs font-semibold text-blue-600">$${Number(item.price).toFixed(2)}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="updateQty(${item.product_id}, -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-bold">-</button>
+            <span class="text-xs font-bold w-4 text-center">${item.quantity}</span>
+            <button onclick="updateQty(${item.product_id}, 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-xs font-bold">+</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function checkout() {
+      if (!token) return openAuthModal('login');
+      if (!cart.length) return showToast('Add at least one item to cart first', 'error');
+      try {
+        const { res, data } = await apiFetch('/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ items: cart.map(c => ({ product_id: c.product_id, quantity: c.quantity })) })
+        });
+        if (!res.ok) throw new Error(data.error || 'Checkout failed');
+        cart = [];
+        saveCart();
+        showToast('Order placed! Tracking updated.', 'success');
+        await loadProducts();
+        await loadOrders();
+        switchView('orders');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function loadOrders() {
+      if (!token) return;
+      try {
+        const { res, data } = await apiFetch('/orders', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(data.error || 'Could not load orders');
+        const orders = Array.isArray(data) ? data : (data.orders || []);
+        document.getElementById('stat-orders').textContent = orders.length;
+        document.getElementById('order-badge-count').textContent = orders.length;
+        const container = document.getElementById('orders-list');
+        if (!orders.length) {
+          container.innerHTML = '<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">No orders yet. Place your first order from the storefront!</div>';
+          return;
+        }
+        container.innerHTML = orders.map(o => `
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <span class="font-bold text-slate-900">Order #${o.id}</span>
+                <span class="text-xs text-slate-400 ml-2">${new Date(o.created_at || Date.now()).toLocaleDateString()}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 uppercase">${o.status || 'Confirmed'}</span>
+                <span class="font-extrabold text-slate-900">$${Number(o.total_amount || o.total || 0).toFixed(2)}</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-xl bg-emerald-50 text-emerald-700 font-semibold">✓ Order Placed</div>
+              <div class="p-2 rounded-xl bg-blue-50 text-blue-700 font-semibold">● Packed & Verified</div>
+              <div class="p-2 rounded-xl bg-slate-100 text-slate-500 font-medium">In Transit</div>
+            </div>
+            <div class="text-xs text-slate-600 space-y-1">
+              ${(o.items || []).map(it => `<div class="flex justify-between"><span>Item #${it.product_id} × ${it.quantity}</span><span class="font-semibold">$${Number((it.price || 0) * it.quantity).toFixed(2)}</span></div>`).join('')}
+            </div>
+          </div>`).join('');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      setAuthTab(mode);
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+    function closeAuthModal() { document.getElementById('auth-modal').classList.add('hidden'); }
+    function setAuthTab(mode) {
+      authMode = mode;
+      document.getElementById('name-field').classList.toggle('hidden', mode === 'login');
+      document.getElementById('auth-modal-title').textContent = mode === 'login' ? 'Sign In to Account' : 'Create Customer Account';
+      document.getElementById('tab-login').className = mode === 'login' ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-blue-600' : 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-600';
+      document.getElementById('tab-register').className = mode === 'register' ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-blue-600' : 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-600';
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value;
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value;
+      const path = authMode === 'login' ? '/login' : '/register';
+      const payload = authMode === 'login' ? { email, password } : { name, email, password };
+
+      try {
+        const { res, data } = await apiFetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(data.error || data.message || `Error ${res.status}`);
+
+        if (authMode === 'register') {
+          showToast('Customer registered! Please log in.', 'success');
+          setAuthTab('login');
+          return;
+        }
+        token = data.token;
+        if (!token) throw new Error('Login succeeded but no JWT token was returned.');
+        user = data.user || { email, name: email.split('@')[0], role: parseJwt(token)?.role || 'customer' };
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(user));
+        closeAuthModal();
+        applyRoleUI();
+        loadOrders();
+        showToast(`Welcome back (${user.role})!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function logout() {
+      token = '';
+      user = null;
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      applyRoleUI();
+      switchView('home');
+      showToast('Logged out', 'info');
+    }
+
+    function openAddProductModal() { document.getElementById('product-modal').classList.remove('hidden'); }
+    function closeProductModal() { document.getElementById('product-modal').classList.add('hidden'); }
+
+    async function createProduct(e) {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('prod-name').value,
+        description: document.getElementById('prod-desc').value,
+        price: parseFloat(document.getElementById('prod-price').value),
+        stock: parseInt(document.getElementById('prod-stock').value, 10)
+      };
+      try {
+        const { res, data } = await apiFetch('/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(data.error || 'Only admins can add products');
+        closeProductModal();
+        e.target.reset();
+        showToast('Product added to catalog!', 'success');
+        loadProducts();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function deleteProduct(id) {
+      try {
+        const { res, data } = await apiFetch(`/products/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(data.error || 'Delete failed');
+        showToast('Product deleted', 'info');
+        loadProducts();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openContactModal() {
+      if (user) {
+        document.getElementById('contact-name').value = user.name || '';
+        document.getElementById('contact-email').value = user.email || '';
+      }
+      document.getElementById('contact-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeContactModal() {
+      document.getElementById('contact-modal').classList.add('hidden');
+    }
+
+    function submitContactForm(e) {
+      e.preventDefault();
+      const ticket = {
+        id: 'SUP-' + Math.floor(1000 + Math.random() * 9000),
+        name: document.getElementById('contact-name').value,
+        email: document.getElementById('contact-email').value,
+        topic: document.getElementById('contact-topic').value,
+        orderId: document.getElementById('contact-order-id').value.trim(),
+        message: document.getElementById('contact-message').value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      const existing = JSON.parse(localStorage.getItem('support_tickets') || '[]');
+      existing.unshift(ticket);
+      localStorage.setItem('support_tickets', JSON.stringify(existing));
+
+      closeContactModal();
+      e.target.reset();
+      showToast(`Ticket ${ticket.id} submitted! Our team will reply via email.`, 'success');
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.createElement('div');
+      const colors = { success: 'bg-emerald-600', error: 'bg-red-600', info: 'bg-slate-800' };
+      el.className = `${colors[type] || colors.info} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    applyRoleUI();
+    saveCart();
+    loadProducts();
+    if (token) loadOrders();
+  </script>
+</body>
+</html>
